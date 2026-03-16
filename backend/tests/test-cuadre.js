@@ -1,6 +1,8 @@
 const axios = require('axios');
 
-const BASE_URL = 'http://localhost:3000/api';
+const BASE_URL = `${process.env.BASE_URL || 'http://localhost:3001'}/api`;
+const TEST_USER = process.env.TEST_USER || 'ANA MERCEDES';
+const TEST_PASS = process.env.TEST_PASS || 'usuario';
 
 async function testCuadreSystem() {
   try {
@@ -9,8 +11,8 @@ async function testCuadreSystem() {
     // 1. Login (usamos usuario 1 - ANA MERCEDES que es farmaceutico)
     console.log('1. Login...');
     const loginResponse = await axios.post(`${BASE_URL}/auth/login`, {
-      nombre_usuario: 'ANA MERCEDES',
-      password: 'usuario' // Contraseña genérica según hashear-passwords.js
+      nombre_usuario: TEST_USER,
+      password: TEST_PASS
     });
     
     const token = loginResponse.data.data.token;

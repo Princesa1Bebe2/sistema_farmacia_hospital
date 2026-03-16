@@ -1,6 +1,8 @@
 const axios = require('axios');
 
-const BASE_URL = 'http://localhost:3000/api';
+const BASE_URL = `${process.env.BASE_URL || 'http://localhost:3001'}/api`;
+const TEST_USER = process.env.TEST_USER || 'ANA MERCEDES';
+const TEST_PASS = process.env.TEST_PASS || 'usuario';
 let token = '';
 
 // Helper para mostrar resultados
@@ -22,11 +24,11 @@ const logError = (titulo, error) => {
 async function testLogin() {
   try {
     const response = await axios.post(`${BASE_URL}/auth/login`, {
-      nombre_usuario: 'AXEL FERNANDO',
-      password: '12345'
+      nombre_usuario: TEST_USER,
+      password: TEST_PASS
     });
-    token = response.data.token;
-    log('TEST 1: Login exitoso', { usuario: response.data.usuario.nombre_usuario });
+    token = response.data.data.token;
+    log('TEST 1: Login exitoso', { usuario: response.data.data.usuario.nombre_usuario });
     return true;
   } catch (error) {
     logError('TEST 1: Login fallido', error);

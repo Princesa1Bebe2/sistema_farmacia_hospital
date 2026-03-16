@@ -1,9 +1,16 @@
 const http = require('http');
 
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3001';
+const TEST_USER = process.env.TEST_USER || 'ANA MERCEDES';
+const TEST_PASS = process.env.TEST_PASS || 'usuario';
+const parsedBaseUrl = new URL(BASE_URL);
+const API_HOST = parsedBaseUrl.hostname;
+const API_PORT = parsedBaseUrl.port ? Number(parsedBaseUrl.port) : 80;
+
 // Primero hacer login para obtener el token
 const loginOptions = {
-  hostname: 'localhost',
-  port: 3000,
+  hostname: API_HOST,
+  port: API_PORT,
   path: '/api/auth/login',
   method: 'POST',
   headers: {
@@ -12,8 +19,8 @@ const loginOptions = {
 };
 
 const loginData = JSON.stringify({
-  nombre_usuario: 'ANA LILYAN',
-  password: 'usuario'
+  nombre_usuario: TEST_USER,
+  password: TEST_PASS
 });
 
 console.log('Testing login...');
@@ -35,8 +42,8 @@ const loginReq = http.request(loginOptions, (loginRes) => {
       
       // Probar endpoint de estadísticas
       const statsOptions = {
-        hostname: 'localhost',
-        port: 3000,
+        hostname: API_HOST,
+        port: API_PORT,
         path: '/api/dashboard/estadisticas',
         method: 'GET',
         headers: {
@@ -58,8 +65,8 @@ const loginReq = http.request(loginOptions, (loginRes) => {
           
           // Probar endpoint de alertas
           const alertasOptions = {
-            hostname: 'localhost',
-            port: 3000,
+            hostname: API_HOST,
+            port: API_PORT,
             path: '/api/dashboard/alertas',
             method: 'GET',
             headers: {

@@ -1,6 +1,8 @@
 const axios = require('axios');
 
-const BASE_URL = 'http://localhost:3000/api';
+const BASE_URL = `${process.env.BASE_URL || 'http://localhost:3001'}/api`;
+const TEST_USER = process.env.TEST_USER || 'ANA MERCEDES';
+const TEST_PASS = process.env.TEST_PASS || 'usuario';
 let token = '';
 let requisicionId = null;
 
@@ -23,8 +25,8 @@ async function test() {
     // 1. Login
     console.log('[1/7] Login...');
     const loginRes = await axios.post(`${BASE_URL}/auth/login`, {
-      nombre_usuario: 'ANA MERCEDES',
-      password: 'usuario',
+      nombre_usuario: TEST_USER,
+      password: TEST_PASS,
     });
     token = loginRes.data.data.token;
     console.log('✅ Login exitoso');

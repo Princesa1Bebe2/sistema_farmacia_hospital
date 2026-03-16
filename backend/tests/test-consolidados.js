@@ -1,4 +1,9 @@
-const API_BASE_URL = 'http://localhost:3000/api';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3001';
+const API_BASE_URL = `${BASE_URL}/api`;
+const TEST_USER = process.env.TEST_USER || 'ANA MERCEDES';
+const TEST_PASS = process.env.TEST_PASS || 'usuario';
+const FALLBACK_TEST_USER = process.env.FALLBACK_TEST_USER || 'admin';
+const FALLBACK_TEST_PASS = process.env.FALLBACK_TEST_PASS || 'admin123';
 
 let token = '';
 
@@ -24,8 +29,8 @@ async function login() {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        nombre_usuario: 'ANA MERCEDES',
-        password: 'usuario',
+        nombre_usuario: TEST_USER,
+        password: TEST_PASS,
       }),
     });
 
@@ -45,15 +50,15 @@ async function login() {
     log(`❌ Error en login: ${error.message}`, 'red');
     // Intentar con credenciales admin
     try {
-      log('   Intentando con usuario ERNESTO ABINADAB...', 'yellow');
+      log(`   Intentando con usuario ${FALLBACK_TEST_USER}...`, 'yellow');
       const response2 = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          nombre_usuario: 'ERNESTO ABINADAB',
-          password: 'admin',
+          nombre_usuario: FALLBACK_TEST_USER,
+          password: FALLBACK_TEST_PASS,
         }),
       });
 

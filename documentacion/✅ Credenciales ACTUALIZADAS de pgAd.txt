@@ -1,9 +1,50 @@
-✅ Credenciales ACTUALIZADAS de pgAdmin
-URL: http://localhost:5050 Email: admin@farmacia.com Password: admin123
-Las variables de entorno ahora están correctamente configuradas como puedes ver en la salida. Una vez que entres a pgAdmin con estas credenciales, podrás conectarte a la base de datos PostgreSQL usando: Para crear la conexión al servidor PostgreSQL dentro de pgAdmin:
-Host: farmacia_db (nombre del contenedor en la red Docker)
+✅ CREDENCIALES ACTUALIZADAS (VERIFICADAS)
+Fecha de verificación: 2026-03-05
+
+==================================================
+1) ACCESO PGADMIN
+==================================================
+URL: http://localhost:5050
+Email: admin@farmacia.com
+Password: admin123
+
+Conexión al servidor PostgreSQL desde pgAdmin:
+Host: farmacia_db
 Port: 5432
-Database: farmacia_dinamica
-Username: postgres
-Password: postgres
-Prueba ahora accediendo a http://localhost:5050 con las nuevas credenciales.
+Database: farmacia_hospital
+Username: farmacia_hospital
+Password: farmacia_hospital
+
+==================================================
+2) ACCESO SISTEMA FARMACIA (API/FRONTEND)
+==================================================
+URL API: http://localhost:3001
+URL Frontend: http://localhost:8081
+
+Usuarios con contraseña: usuario
+- ANA MERCEDES
+- AXEL FERNANDO
+- BYRON FERNANDO
+- CARLOS DANIEL
+- CATARINA MARCELINA
+- DEYSI NATIVIDAD SUSANA
+- EDWIN GILBERTO
+- JOSÉ
+- JOSÉ BARTOLO
+- JUANA CRISTINA
+- LIDIA LUCIA
+- LOURDES ARCENNETH
+- LUIS ENRIQUE
+- MELIZA GABRIELA
+- SANDRA MARIBEL
+- SKARLETH DAYANA
+- YAILIN KARINA
+
+Usuarios con contraseña: admin
+- ERNESTO ABINADAB
+- ILEANA MARIBEL
+- LEONEL EDUARDO
+
+Nota:
+- Estas credenciales fueron verificadas por login real contra http://localhost:3001/api/auth/login.
+- Si cambian contraseñas en producción, este documento debe actualizarse nuevamente.

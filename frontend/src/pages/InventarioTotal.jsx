@@ -18,7 +18,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 import { Search as SearchIcon, Inventory as InventoryIcon } from '@mui/icons-material';
-import axios from 'axios';
+import api from '../services/api';
 
 const InventarioTotal = () => {
   const [inventario, setInventario] = useState([]);
@@ -50,10 +50,7 @@ const InventarioTotal = () => {
       setLoading(true);
       setError('');
       
-      const token = localStorage.getItem('token');
-      const response = await axios.get('http://localhost:3000/api/insumos/inventario/total', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.get('/insumos/inventario/total');
 
       if (response.data.success) {
         setInventario(response.data.data);

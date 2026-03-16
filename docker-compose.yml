@@ -37,6 +37,9 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: farmacia_hospital
+      DB_USER: farmacia_hospital
+      DB_PASSWORD: farmacia_hospital
+      JWT_SECRET: farmacia_secret_key_super_segura_2024
     ports:
       - "3001:3001"
     depends_on:
@@ -55,10 +58,10 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:3001/api
     container_name: farmacia_frontend
     restart: unless-stopped
-    environment:
-      VITE_API_URL: http://192.168.10.253:3001
     ports:
       - "8081:80"
     networks:
