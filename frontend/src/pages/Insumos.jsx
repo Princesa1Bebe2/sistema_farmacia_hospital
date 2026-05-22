@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Card,
@@ -27,7 +27,9 @@ import {
   MenuItem,
   Grid,
   FormControlLabel,
-  Switch
+  Switch,
+  Pagination,
+  Stack
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -46,6 +48,10 @@ const Insumos = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [paginaActual, setPaginaActual] = useState(1);
+  const [limitePagina, setLimitePagina] = useState(25);
+  const [totalRegistros, setTotalRegistros] = useState(0);
+  const [totalPaginas, setTotalPaginas] = useState(1);
   const [openDialog, setOpenDialog] = useState(false);
   const [editingInsumo, setEditingInsumo] = useState(null);
   const [filtros, setFiltros] = useState({
@@ -65,12 +71,6 @@ const Insumos = () => {
     cantidad_presentacion: '',
     stock_minimo: ''
   });
-
-  useEffect(() => {
-    cargarInsumos();
-    cargarPresentaciones();
-    cargarUnidadesMedida();
-  }, []);
 
   const cargarPresentaciones = async () => {
     try {
@@ -94,13 +94,25 @@ const Insumos = () => {
     }
   };
 
-  const cargarInsumos = async () => {
+  const cargarInsumos = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await api.get('/insumos');
+
+      const params = {
+        page: paginaActual,
+        limit: limitePagina,
+        buscar: searchTerm || undefined,
+        clasificacion: filtros.clasificacion || undefined,
+        subclasificacion: filtros.subclasificacion || undefined,
+        activo: filtros.estado || undefined
+      };
+
+      const response = await api.get('/insumos', { params });
       if (response.data.success) {
-        setInsumos(response.data.data);
+        setInsumos(response.data.data || []);
+        setTotalRegistros(response.data.totalRegistros || 0);
+        setTotalPaginas(response.data.totalPaginas || 1);
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Error al cargar insumos');
@@ -108,7 +120,16 @@ const Insumos = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [paginaActual, limitePagina, searchTerm, filtros]);
+
+  useEffect(() => {
+    cargarPresentaciones();
+    cargarUnidadesMedida();
+  }, []);
+
+  useEffect(() => {
+    cargarInsumos();
+  }, [cargarInsumos]);
 
   const handleOpenDialog = (insumo = null) => {
     if (insumo) {
@@ -202,17 +223,11 @@ const Insumos = () => {
       estado: ''
     });
     setSearchTerm('');
+    setPaginaActual(1);
   };
 
-  const filteredInsumos = insumos.filter(insumo => {
-    const matchSearch = insumo.nombre?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                       insumo.descripcion?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchClasificacion = !filtros.clasificacion || insumo.clasificacion === filtros.clasificacion;
-    const matchSubclasificacion = !filtros.subclasificacion || insumo.subclasificacion === filtros.subclasificacion;
-    const matchEstado = filtros.estado === '' || insumo.estado === (filtros.estado === 'true');
-    
-    return matchSearch && matchClasificacion && matchSubclasificacion && matchEstado;
-  });
+  const indiceInicio = totalRegistros === 0 ? 0 : (paginaActual - 1) * limitePagina + 1;
+  const indiceFin = Math.min(paginaActual * limitePagina, totalRegistros);
 
   return (
     <Box sx={{ p: 0 }}>
@@ -257,7 +272,10 @@ const Insumos = () => {
                 size="small"
                 placeholder="Buscar insumo..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPaginaActual(1);
+                }}
                 InputProps={{
                   startAdornment: <SearchIcon sx={{ mr: 1, color: 'action.active' }} />
                 }}
@@ -268,7 +286,10 @@ const Insumos = () => {
                 <InputLabel>Clasificación</InputLabel>
                 <Select
                   value={filtros.clasificacion}
-                  onChange={(e) => setFiltros({ ...filtros, clasificacion: e.target.value })}
+                  onChange={(e) => {
+                    setFiltros({ ...filtros, clasificacion: e.target.value });
+                    setPaginaActual(1);
+                  }}
                   label="Clasificación"
                 >
                   <MenuItem value="">Todas</MenuItem>
@@ -283,7 +304,10 @@ const Insumos = () => {
                 <InputLabel>Subclasificación</InputLabel>
                 <Select
                   value={filtros.subclasificacion}
-                  onChange={(e) => setFiltros({ ...filtros, subclasificacion: e.target.value })}
+                  onChange={(e) => {
+                    setFiltros({ ...filtros, subclasificacion: e.target.value });
+                    setPaginaActual(1);
+                  }}
                   label="Subclasificación"
                 >
                   <MenuItem value="">Todas</MenuItem>
@@ -297,7 +321,10 @@ const Insumos = () => {
                 <InputLabel>Estado</InputLabel>
                 <Select
                   value={filtros.estado}
-                  onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}
+                  onChange={(e) => {
+                    setFiltros({ ...filtros, estado: e.target.value });
+                    setPaginaActual(1);
+                  }}
                   label="Estado"
                 >
                   <MenuItem value="">Todos</MenuItem>
@@ -341,14 +368,14 @@ const Insumos = () => {
                   <CircularProgress />
                 </TableCell>
               </TableRow>
-            ) : filteredInsumos.length === 0 ? (
+            ) : insumos.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} align="center">
                   No se encontraron medicamentos
                 </TableCell>
               </TableRow>
             ) : (
-              filteredInsumos.map((insumo) => (
+              insumos.map((insumo) => (
                 <TableRow key={insumo.id_insumo}>
                   <TableCell>{insumo.nombre}</TableCell>
                   <TableCell>{insumo.descripcion || '-'}</TableCell>
@@ -405,6 +432,44 @@ const Insumos = () => {
           </TableBody>
         </Table>
       </TableContainer>
+
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        spacing={1}
+        sx={{ mx: 1, mt: 1, mb: 1 }}
+      >
+        <Stack direction="row" spacing={2} alignItems="center">
+          <Typography variant="body2" color="text.secondary">
+            Mostrando {indiceInicio}-{indiceFin} de {totalRegistros} medicamentos
+          </Typography>
+          <FormControl size="small" sx={{ minWidth: 120 }}>
+            <InputLabel>Por hoja</InputLabel>
+            <Select
+              value={limitePagina}
+              label="Por hoja"
+              onChange={(e) => {
+                setLimitePagina(parseInt(e.target.value, 10));
+                setPaginaActual(1);
+              }}
+              disabled={loading}
+            >
+              <MenuItem value={25}>25</MenuItem>
+              <MenuItem value={50}>50</MenuItem>
+              <MenuItem value={100}>100</MenuItem>
+            </Select>
+          </FormControl>
+        </Stack>
+        <Pagination
+          count={totalPaginas}
+          page={paginaActual}
+          onChange={(_, page) => setPaginaActual(page)}
+          color="primary"
+          shape="rounded"
+          disabled={loading || totalRegistros === 0}
+        />
+      </Stack>
 
       <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="md" fullWidth>
         <form onSubmit={handleSubmit}>

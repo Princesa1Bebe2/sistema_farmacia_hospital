@@ -4,6 +4,7 @@ const {
   Usuario, 
   Personal,
   Servicio, 
+  Stock24Horas,
   InsumoPresentacion,
   Insumo,
   Presentacion,
@@ -248,7 +249,7 @@ const actualizarRequisicion = async (req, res) => {
   
   try {
     const { id } = req.params;
-    const { id_servicio, fecha_solicitud, prioridad, observaciones, detalles } = req.body;
+    const { id_servicio, fecha_solicitud, prioridad, observaciones, origen_despacho, detalles } = req.body;
 
     logger.info(`Actualizando requisición ${id}:`, { id_servicio, prioridad, detalles_count: detalles?.length });
 
@@ -274,7 +275,8 @@ const actualizarRequisicion = async (req, res) => {
       id_servicio,
       fecha_solicitud,
       prioridad,
-      observaciones
+      observaciones,
+      origen_despacho: origen_despacho || requisicion.origen_despacho
     }, { transaction: t });
 
     // Eliminar detalles anteriores
@@ -501,19 +503,119 @@ const entregarRequisicion = async (req, res) => {
     // Actualizar cantidades entregadas en detalles
     if (detalles_entregados && detalles_entregados.length > 0) {
       for (const detalle of detalles_entregados) {
-        // FIX: Obtener el precio del lote automáticamente
-        let precio_unitario_lote = 0;
-        if (detalle.id_lote) {
-          const LoteInventario = require('../models/LoteInventario');
-          const lote = await LoteInventario.findByPk(detalle.id_lote, { transaction: t });
-          if (lote) {
-            precio_unitario_lote = lote.precio_lote;
-          }
+        const cantidadEntregada = parseFloat(detalle.cantidad_entregada || 0);
+
+        if (cantidadEntregada <= 0) {
+          await t.rollback();
+          return res.status(400).json({
+            success: false,
+            message: 'La cantidad entregada debe ser mayor a 0'
+          });
         }
+
+        const detalleDb = await DetalleRequisicion.findByPk(detalle.id_detalle_requisicion, {
+          transaction: t
+        });
+
+        if (!detalleDb) {
+          await t.rollback();
+          return res.status(404).json({
+            success: false,
+            message: `Detalle no encontrado: ${detalle.id_detalle_requisicion}`
+          });
+        }
+
+        let precio_unitario_lote = 0;
+        let loteSeleccionado = null;
+
+        const requiereDescuentoGeneral = requisicion.origen_despacho === 'general' || requisicion.origen_despacho === 'stock_24h';
+
+        if (requiereDescuentoGeneral) {
+          if (detalle.id_lote) {
+            loteSeleccionado = await LoteInventario.findByPk(detalle.id_lote, { transaction: t });
+          } else if (requisicion.origen_despacho === 'stock_24h') {
+            // Para despacho desde stock24h, si no envían lote se toma FEFO del inventario general.
+            loteSeleccionado = await LoteInventario.findOne({
+              where: {
+                id_insumo_presentacion: detalleDb.id_insumo_presentacion,
+                estado: true,
+                cantidad_actual: { [sequelize.Sequelize.Op.gt]: 0 }
+              },
+              order: [['fecha_vencimiento', 'ASC']],
+              transaction: t
+            });
+          } else {
+            await t.rollback();
+            return res.status(400).json({
+              success: false,
+              message: 'Para despacho desde inventario general debe seleccionar lote'
+            });
+          }
+
+          if (!loteSeleccionado) {
+            await t.rollback();
+            return res.status(404).json({
+              success: false,
+              message: `Lote no encontrado para insumo presentación ${detalleDb.id_insumo_presentacion}`
+            });
+          }
+
+          if (parseInt(loteSeleccionado.id_insumo_presentacion, 10) !== parseInt(detalleDb.id_insumo_presentacion, 10)) {
+            await t.rollback();
+            return res.status(400).json({
+              success: false,
+              message: 'El lote seleccionado no corresponde al insumo de la requisición'
+            });
+          }
+
+          const stockActualLote = parseFloat(loteSeleccionado.cantidad_actual || 0);
+          if (stockActualLote < cantidadEntregada) {
+            await t.rollback();
+            return res.status(400).json({
+              success: false,
+              message: `Stock insuficiente en lote ${loteSeleccionado.numero_lote}`
+            });
+          }
+
+          precio_unitario_lote = parseFloat(loteSeleccionado.precio_lote || 0);
+
+          await loteSeleccionado.update({
+            cantidad_actual: stockActualLote - cantidadEntregada
+          }, { transaction: t });
+        }
+
+        if (requisicion.origen_despacho === 'stock_24h') {
+          const stock24h = await Stock24Horas.findOne({
+            where: { id_insumo_presentacion: detalleDb.id_insumo_presentacion },
+            transaction: t
+          });
+
+          if (!stock24h) {
+            await t.rollback();
+            return res.status(404).json({
+              success: false,
+              message: `Stock 24h no configurado para insumo presentación ${detalleDb.id_insumo_presentacion}`
+            });
+          }
+
+          const stockActual24h = parseFloat(stock24h.stock_actual || 0);
+          if (stockActual24h < cantidadEntregada) {
+            await t.rollback();
+            return res.status(400).json({
+              success: false,
+              message: `Stock 24h insuficiente para insumo presentación ${detalleDb.id_insumo_presentacion}`
+            });
+          }
+
+          await stock24h.update({
+            stock_actual: stockActual24h - cantidadEntregada
+          }, { transaction: t });
+        }
+
         await DetalleRequisicion.update(
           { 
-            cantidad_entregada: detalle.cantidad_entregada,
-            id_lote: detalle.id_lote,
+            cantidad_entregada: cantidadEntregada,
+            id_lote: loteSeleccionado ? loteSeleccionado.id_lote : null,
             precio_unitario: precio_unitario_lote
           },
           { 
@@ -521,44 +623,6 @@ const entregarRequisicion = async (req, res) => {
             transaction: t 
           }
         );
-
-        // NUEVO: Si la requisición es de stock_24h, descontar automáticamente
-        if (requisicion.origen_despacho === 'stock_24h') {
-          const detalleCompleto = await DetalleRequisicion.findByPk(detalle.id_detalle_requisicion);
-          
-          if (detalleCompleto) {
-            // Descontar del stock 24h
-            const Stock24Horas = require('../models').Stock24Horas;
-            await Stock24Horas.decrement(
-              { stock_actual: detalle.cantidad_entregada },
-              { 
-                where: { id_insumo_presentacion: detalleCompleto.id_insumo_presentacion },
-                transaction: t 
-              }
-            );
-
-            // Registrar movimiento
-            const MovimientoStock24h = require('../models').MovimientoStock24h;
-            const Personal = require('../models').Personal;
-            
-            // Obtener id_personal del usuario
-            const usuario = await Usuario.findByPk(req.usuario.id_usuario, {
-              include: [{ model: Personal, as: 'personal' }]
-            });
-
-            if (usuario && usuario.id_personal) {
-              await MovimientoStock24h.create({
-                id_stock_24h: detalleCompleto.id_insumo_presentacion, // Se necesita obtener el id_stock_24h
-                tipo_movimiento: 'consumo_requisicion',
-                cantidad: detalle.cantidad_entregada,
-                id_personal: usuario.id_personal,
-                observaciones: `Requisición #${id} - ${requisicion.servicio || 'N/A'}`
-              }, { transaction: t });
-            }
-
-            logger.info(`Stock 24h decrementado: ${detalleCompleto.id_insumo_presentacion} cantidad: ${detalle.cantidad_entregada}`);
-          }
-        }
       }
     }
 

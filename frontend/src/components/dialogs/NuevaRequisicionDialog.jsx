@@ -41,6 +41,7 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
     id_servicio: '',
     fecha_solicitud: new Date().toISOString(),
     prioridad: 'normal',
+    origen_despacho: 'general',
     observaciones: '',
   });
 
@@ -57,6 +58,14 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
       medicamentos: {},
     }))
   );
+
+  const insumosDisponibles = formData.origen_despacho === 'stock_24h'
+    ? insumos.filter((insumo) =>
+        (insumo.presentaciones || []).some(
+          (p) => p.stock24h && p.stock24h.estado !== false
+        )
+      )
+    : insumos;
 
   useEffect(() => {
     if (open) {
@@ -95,6 +104,7 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
       id_servicio: '',
       fecha_solicitud: new Date().toISOString(),
       prioridad: 'normal',
+      origen_despacho: 'general',
       observaciones: '',
     });
     setMedicamentosColumnas([]);
@@ -122,6 +132,7 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
         id_servicio: requisicion.id_servicio || '',
         fecha_solicitud: requisicion.fecha_solicitud || new Date().toISOString(),
         prioridad: requisicion.prioridad || 'normal',
+        origen_despacho: requisicion.origen_despacho || 'general',
         observaciones: requisicion.observaciones || '',
       });
 
@@ -209,10 +220,19 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
       return;
     }
 
-    const id_insumo_presentacion = insumo.id_insumo_presentacion || 
-      (insumo.presentaciones && insumo.presentaciones.length > 0 
-        ? insumo.presentaciones[0].id_insumo_presentacion 
-        : null);
+    let id_insumo_presentacion = null;
+
+    if (formData.origen_despacho === 'stock_24h') {
+      const presentacionEnStock = (insumo.presentaciones || []).find(
+        (p) => p.stock24h && p.stock24h.estado !== false
+      );
+      id_insumo_presentacion = presentacionEnStock?.id_insumo_presentacion || null;
+    } else {
+      id_insumo_presentacion = insumo.id_insumo_presentacion ||
+        (insumo.presentaciones && insumo.presentaciones.length > 0
+          ? insumo.presentaciones[0].id_insumo_presentacion
+          : null);
+    }
 
     if (!id_insumo_presentacion) {
       setError('Este medicamento no tiene presentación disponible');
@@ -336,6 +356,7 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
         id_servicio: formData.id_servicio,
         fecha_solicitud: formData.fecha_solicitud,
         prioridad: formData.prioridad,
+        origen_despacho: formData.origen_despacho,
         observaciones: formData.observaciones,
         detalles,
       };
@@ -412,6 +433,32 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
               </TextField>
             </Grid>
 
+            <Grid item xs={12} md={3}>
+              <TextField
+                select
+                fullWidth
+                label="Origen de despacho"
+                value={formData.origen_despacho}
+                onChange={(e) => {
+                  const nuevoOrigen = e.target.value;
+                  setFormData({ ...formData, origen_despacho: nuevoOrigen });
+                  setMedicamentosColumnas([]);
+                  setDatosMatriz(
+                    Array(30).fill(null).map((_, idx) => ({
+                      numero_cama: idx + 1,
+                      numero_expediente: '',
+                      nombre_paciente: '',
+                      sexo: '',
+                      medicamentos: {},
+                    }))
+                  );
+                }}
+              >
+                <MenuItem value="general">Inventario General</MenuItem>
+                <MenuItem value="stock_24h">Stock 24 Horas</MenuItem>
+              </TextField>
+            </Grid>
+
             <Grid item xs={12}>
               <TextField
                 fullWidth
@@ -432,7 +479,7 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
           </Typography>
           <Stack direction="row" spacing={2} alignItems="center">
             <Autocomplete
-              options={insumos}
+              options={insumosDisponibles}
               getOptionLabel={(option) => {
                 const nombre = option.nombre || option.nombre_generico || 'Sin nombre';
                 return nombre;
@@ -442,7 +489,7 @@ const NuevaRequisicionDialog = ({ open, onClose, onSuccess, requisicionEditar = 
                 <TextField {...params} label="Buscar medicamento..." placeholder="Escriba para buscar" />
               )}
               isOptionEqualToValue={(option, value) => option.id_insumo === value?.id_insumo}
-              noOptionsText={insumos.length === 0 ? "No hay medicamentos disponibles" : "No se encontraron resultados"}
+              noOptionsText={insumosDisponibles.length === 0 ? "No hay medicamentos disponibles para este origen" : "No se encontraron resultados"}
               sx={{ flex: 1 }}
             />
           </Stack>

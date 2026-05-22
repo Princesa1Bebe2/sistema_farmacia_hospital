@@ -195,7 +195,7 @@ const EntregarRequisicionDialog = ({ open, requisicion, onClose, onSuccess }) =>
                             key={lote.id_lote}
                             value={lote.id_lote}
                           >
-                            {lote.numero_lote} - Stock: {lote.cantidad_disponible}
+                            {lote.numero_lote} - Stock: {lote.cantidad_actual ?? lote.cantidad_disponible ?? 0}
                           </MenuItem>
                         )
                       )}

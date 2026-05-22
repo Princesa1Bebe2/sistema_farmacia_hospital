@@ -3,6 +3,7 @@ const {
   InsumoPresentacion, 
   Presentacion, 
   UnidadMedida, 
+  Stock24Horas,
   LoteInventario,
   sequelize 
 } = require('../models');
@@ -98,7 +99,13 @@ const listarInsumos = async (req, res) => {
         include: [
           { model: Presentacion, as: 'presentacion' },
           { model: UnidadMedida, as: 'unidadMedida' },
-          { model: LoteInventario, as: 'lotes' }
+          { model: LoteInventario, as: 'lotes' },
+          {
+            model: Stock24Horas,
+            as: 'stock24h',
+            required: false,
+            attributes: ['id_stock_24h', 'stock_actual', 'cantidad_fija', 'estado']
+          }
         ]
       }],
       limit: parseInt(limit),
